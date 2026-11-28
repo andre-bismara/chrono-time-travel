@@ -1,0 +1,100 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SNES9X_COMMIT: 204ea1c0b851f960cbf223075eb1c25641cb483c
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: libretro/snes9x
+          ref: ${{ env.SNES9X_COMMIT }}
+          path: snes9x
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+      - name: Build the ROM
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq cc65
+          python3 build.py
+          mkdir -p android/app/build-assets
+          cp build/ecos-do-tempo.sfc snes9x/LICENSE android/app/build-assets/
+      - name: Build the native libraries
+        run: |
+          # cada biblioteca é compilada em separado e depois reunida em build-libs
+          build() {
+            "$ANDROID_NDK_LATEST_HOME/ndk-build" -j"$(nproc)" NDK_PROJECT_PATH=null \
+              APP_BUILD_SCRIPT="$PWD/$1" APP_ABI="arm64-v8a armeabi-v7a x86_64" \
+              APP_PLATFORM=android-24 APP_STL=c++_static APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true \
+              NDK_OUT="$PWD/ndk-obj/$2" NDK_LIBS_OUT="$PWD/ndk-libs/$2"
+          }
+          build snes9x/libretro/jni/Android.mk core
+          build android/app/src/main/jni/Android.mk bridge
+          mkdir -p android/app/build-libs
+          cp -r ndk-libs/core/. android/app/build-libs/
+          cp -r ndk-libs/bridge/. android/app/build-libs/
+          ls android/app/build-libs/*/
+      - name: Build the APK
+        run: |
+          gradle -p android :app:assembleRelease --no-daemon
+          cp android/app/build/outputs/apk/release/app-release.apk ecos-do-tempo.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: ecos-do-tempo.apk, if-no-files-found: error }
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - run: pip install pillow
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 15
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_5
+          script: bash android/test_apk.sh ecos-do-tempo.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: shots }
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" ecos-do-tempo.apk release/ecos-do-tempo.zip --clobber
+          else
+            gh release create "$tag" ecos-do-tempo.apk release/ecos-do-tempo.zip --target "$GITHUB_SHA" \
+              --title "Ecos do Tempo $tag" --notes "Android: **ecos-do-tempo.apk** · SNES emulator: **ecos-do-tempo.zip**. Criado e programado por André Bismara."
+          fi

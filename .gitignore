@@ -1,2 +1,10 @@
 build/
 __pycache__/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/build-libs/
+android/app/build-assets/
+snes9x/
+ndk-obj/
+ndk-libs/

@@ -4,7 +4,12 @@
 
 [🇧🇷 Português](#-português) · [🇺🇸 English](#-english)
 
-**Download:** [ecos-do-tempo.zip](release/ecos-do-tempo.zip)
+## ⬇️ Download
+
+| Plataforma / Platform | Arquivo / File |
+|---|---|
+| 📱 Android 7.0+ | [ecos-do-tempo.apk](https://github.com/andre-bismara/chrono-time-travel/releases/latest/download/ecos-do-tempo.apk) |
+| 🎮 Emulador SNES / SNES emulator | [ecos-do-tempo.zip](release/ecos-do-tempo.zip) |
 
 | ![Título](docs/titulo.png) | ![Diálogo](docs/dialogo.png) | ![Batalha](docs/batalha2.png) |
 |---|---|---|
@@ -19,6 +24,15 @@ Todos os textos do jogo estão em português do Brasil.
 ### História
 O relógio da praça de Vila Aurora parou: o Devorador de Horas está roubando o tempo. Lia precisa
 recuperar duas Engrenagens do Tempo, uma no passado e outra no futuro, e enfrentar a criatura na Torre do Tempo.
+
+### Android (APK)
+O APK já vem com o jogo e o emulador: não precisa instalar mais nada.
+1. No celular, baixe [ecos-do-tempo.apk](https://github.com/andre-bismara/chrono-time-travel/releases/latest/download/ecos-do-tempo.apk).
+2. Abra o arquivo e, se o Android pedir, permita **instalar apps desconhecidos** para o navegador usado.
+3. Se o Play Protect avisar sobre desenvolvedor desconhecido, escolha instalar mesmo assim.
+4. Jogue na horizontal: direcional à esquerda, **A** e **START** à direita. Controles Bluetooth também são reconhecidos.
+
+O progresso se perde se o app for fechado. O APK usa uma chave de teste: para instalar uma versão nova, talvez seja preciso desinstalar a anterior.
 
 ### Qual emulador usar
 | Sistema | Recomendado |
@@ -63,6 +77,15 @@ A short **original** time-travel adventure for the Super Nintendo, inspired by c
 The clock in Vila Aurora's square has stopped: the Hour Devourer is stealing time. Lia must recover two
 Time Gears, one in the past and one in the future, and face the creature in the Tower of Time.
 
+### Android (APK)
+The APK includes the game and the emulator: nothing else to install.
+1. On your phone, download [ecos-do-tempo.apk](https://github.com/andre-bismara/chrono-time-travel/releases/latest/download/ecos-do-tempo.apk).
+2. Open the file and, if Android asks, allow your browser to **install unknown apps**.
+3. If Play Protect warns about an unknown developer, choose to install anyway.
+4. Play in landscape: D-pad on the left, **A** and **START** on the right. Bluetooth controllers also work.
+
+Progress is lost if the app is closed. The APK is signed with a test key, so you may need to uninstall it before installing a new version.
+
 ### Which emulator to use
 | System | Recommended |
 |---|---|
@@ -106,3 +129,10 @@ Requires Python 3 with Pillow (tests only) and [cc65](https://cc65.github.io/).
 python3 build.py                              # build/ecos-do-tempo.sfc
 python3 tools/test_rom.py /path/to/snes9x_libretro.so   # full automated playthrough
 ```
+
+O APK é compilado e testado pelo GitHub Actions (`.github/workflows/android.yml`) a cada envio ao `main`.
+
+## Créditos de terceiros / Third-party credits
+O app Android inclui o emulador [Snes9x](https://github.com/libretro/snes9x), de seus respectivos autores, sob a
+[licença do Snes9x](https://github.com/libretro/snes9x/blob/master/LICENSE), que permite apenas uso **não comercial**.
+*The Android app bundles the Snes9x emulator under the Snes9x license (non-commercial use only).*

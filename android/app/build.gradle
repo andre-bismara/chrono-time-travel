@@ -1,0 +1,21 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "com.andrebismara.ecosdotempo"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.andrebismara.ecosdotempo"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.1.0"
+    }
+    buildTypes {
+        release {
+            // chave de depuração: serve para instalar o APK baixado, não para a Play Store
+            signingConfig signingConfigs.debug
+        }
+    }
+    // bibliotecas nativas e ROM são geradas pelo fluxo de build
+    sourceSets { main { jniLibs.srcDirs = ["build-libs"]; assets.srcDirs = ["build-assets"] } }
+}
