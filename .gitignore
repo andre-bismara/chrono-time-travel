@@ -8,3 +8,4 @@ android/app/build-assets/
 snes9x/
 ndk-obj/
 ndk-libs/
+retro/build/

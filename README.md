@@ -10,6 +10,9 @@
 |---|---|
 | 📱 Android 7.0+ | [ecos-do-tempo.apk](https://github.com/andre-bismara/chrono-time-travel/releases/latest/download/ecos-do-tempo.apk) |
 | 🎮 Emulador SNES / SNES emulator | [ecos-do-tempo.zip](release/ecos-do-tempo.zip) |
+| 🎮 Mega Drive / Genesis | [ecos-do-tempo-megadrive.zip](https://github.com/andre-bismara/chrono-time-travel/releases/latest/download/ecos-do-tempo-megadrive.zip) |
+| 🎮 Game Boy | [ecos-do-tempo-gameboy.zip](https://github.com/andre-bismara/chrono-time-travel/releases/latest/download/ecos-do-tempo-gameboy.zip) |
+| 🎮 Game Gear | [ecos-do-tempo-gamegear.zip](https://github.com/andre-bismara/chrono-time-travel/releases/latest/download/ecos-do-tempo-gamegear.zip) |
 
 | ![Título](docs/titulo.png) | ![Diálogo](docs/dialogo.png) | ![Batalha](docs/batalha2.png) |
 |---|---|---|
@@ -119,6 +122,36 @@ Keyboard keys for these buttons are set in the emulator's input settings.
 
 ### Sound
 Original 8-bit style music (title, each era, battle and ending) and sound effects. Make sure sound is enabled in your emulator.
+
+---
+
+## Mega Drive, Game Boy e Game Gear
+
+### Português
+Mesma história, mapas, diálogos, batalhas, músicas e efeitos. Extraia o zip e abra a ROM no emulador.
+
+| Console | ROM | Emulador recomendado |
+|---|---|---|
+| Mega Drive | `ecos-do-tempo.md` | Genesis Plus GX (RetroArch), BlastEm ou Kega Fusion |
+| Game Boy | `ecos-do-tempo.gb` | Gambatte (RetroArch) |
+| Game Gear | `ecos-do-tempo.gg` | Genesis Plus GX (RetroArch) ou Gearsystem |
+
+Controles: direcional anda e escolhe na batalha; START começa; os botões de ação (A/B; no Mega Drive A, B ou C) falam,
+usam portais e confirmam.
+
+Adaptações: a Lia anda um bloco por passo; no Game Boy e no Game Gear a câmera acompanha a personagem e a caixa de
+texto tem 4 linhas curtas; o Game Boy usa tons de cinza; o som usa os canais de cada console.
+Testadas do início ao fim apenas em emulador (Genesis Plus GX e Gambatte), não em aparelhos reais. A ROM de Game Boy
+não inclui o logotipo de inicialização, então não funciona em hardware real nem em emuladores que exijam a BIOS original.
+
+### English
+Same story, maps, dialogue (Portuguese), battles, music and sound effects. Extract the zip and open the ROM in one of
+the emulators above. D-pad: walk and menus; START: begin; action buttons: talk, use portals, confirm.
+Adaptations: tile-by-tile movement; scrolling camera and shorter text boxes on Game Boy and Game Gear; grayscale on
+Game Boy; each console's own sound channels. Tested only in emulators. The Game Boy ROM has no boot logo, so it will
+not run on real hardware or on emulators that require the original boot ROM.
+
+Compilar / Build: `python3 retro/build.py && python3 retro/test.py` (`sdcc`, `gcc-m68k-linux-gnu`, Pillow, libretro cores).
 
 ---
 

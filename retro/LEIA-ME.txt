@@ -1,0 +1,14 @@
+ECOS DO TEMPO - Criado e programado por André Bismara
+
+Emuladores
+  Mega Drive (.md)   Genesis Plus GX (RetroArch), BlastEm ou Kega Fusion
+  Game Gear (.gg)    Genesis Plus GX (RetroArch) ou Gearsystem
+  Game Boy (.gb)     Gambatte (RetroArch) ou outro que não exija a BIOS original
+
+Controles
+  Direcional   andar / escolher na batalha
+  START        começar
+  A ou B (no Mega Drive: A, B ou C)   falar, entrar em portal, confirmar
+
+ENGLISH - Extract and open the ROM in the emulator above. D-pad: walk and menus.
+START: begin. Action buttons: talk, use portals, confirm. In-game text is in Portuguese.

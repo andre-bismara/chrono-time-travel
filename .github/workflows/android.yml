@@ -93,8 +93,8 @@ jobs:
         run: |
           tag="v$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" ecos-do-tempo.apk release/ecos-do-tempo.zip --clobber
+            gh release upload "$tag" ecos-do-tempo.apk release/*.zip --clobber
           else
-            gh release create "$tag" ecos-do-tempo.apk release/ecos-do-tempo.zip --target "$GITHUB_SHA" \
-              --title "Ecos do Tempo $tag" --notes "Android: **ecos-do-tempo.apk** · SNES emulator: **ecos-do-tempo.zip**. Criado e programado por André Bismara."
+            gh release create "$tag" ecos-do-tempo.apk release/*.zip --target "$GITHUB_SHA" \
+              --title "Ecos do Tempo $tag" --notes "Android: **ecos-do-tempo.apk** · SNES emulator: **ecos-do-tempo.zip** · Mega Drive, Game Boy, Game Gear: the other zips. Criado e programado por André Bismara."
           fi
