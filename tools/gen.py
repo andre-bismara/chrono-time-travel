@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Gera gráficos, mapas e textos do jogo em src/data.inc."""
 import textwrap
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import audio
 
 out = []
 def emit(label, data):
@@ -320,5 +324,10 @@ for text,l in strings.items():
     emit(l, b+[0])
 for n in ['TL','T','TR','L','R','BL','B','BR']: out.append(f"CH_{n} = {CODE['BOX_'+n]}")
 out.append(f"CH_SPACE = {CODE[' ']}\nCH_0 = {CODE['0']}\nCH_ARROW = {CODE['>']}")
+spc = audio.build()
+emit("spc", spc)
+out.append(f"SPC_SIZE = {len(spc)}")
+for n, i in audio.SONG_ID.items(): out.append(f"MUS_{n.upper()} = {i + 0x20}")
+for n, i in audio.SFX_ID.items(): out.append(f"SFX_{n.upper()} = {i}")
 Path(__file__).parent.parent.joinpath("src/data.inc").write_text("\n".join(out)+"\n")
 print("textos:", len(strings), "glifos:", len(CODE))

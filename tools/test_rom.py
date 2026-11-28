@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Joga a ROM do início ao fim num núcleo libretro. Uso: test_rom.py CORE.so [pasta_de_capturas]"""
-import ctypes as C, re, sys, runpy
+import array, ctypes as C, re, sys, runpy, wave
 from pathlib import Path
 from PIL import Image
 
@@ -28,9 +28,12 @@ def video(data, w, h, pitch):
     if data:
         mode = {1: ("RGB", "BGRX"), 2: ("RGB", "BGR;16"), 0: ("RGB", "BGR;15")}[frame["fmt"]]
         frame["img"] = Image.frombytes(mode[0], (w, h), C.string_at(data, pitch * h), "raw", mode[1], pitch)
+pcm = bytearray()
+def audio_batch(data, n):
+    pcm.extend(C.string_at(data, n * 4)); return n
 def state(port, dev, idx, i):
     return int(port == 0 and i in frame["pad"])
-cbs = [ENV(env), VID(video), AUD(lambda l, r: None), BAT(lambda d, n: n), POLL(lambda: None), INP(state)]
+cbs = [ENV(env), VID(video), AUD(lambda l, r: pcm.extend(l.to_bytes(2, 'little', signed=True) + r.to_bytes(2, 'little', signed=True))), BAT(audio_batch), POLL(lambda: None), INP(state)]
 for name, cb in zip(["environment", "video_refresh", "audio_sample", "audio_sample_batch", "input_poll", "input_state"], cbs):
     getattr(core, "retro_set_" + name)(cb)
 class GameInfo(C.Structure):
@@ -61,6 +64,17 @@ def expect(text):
 def shot(name):
     if shots:
         run(2); frame["img"].resize((512, 448), Image.NEAREST).save(shots / f"{name}.png")
+SONGS = runpy.run_path(str(root / "tools/audio.py"))
+heard = {}
+def listen(name, frames=200):
+    """Confere a música pedida e que o som está saindo (sem estourar)."""
+    assert mem("sndsong") == SONGS["SONG_ID"][name] + 0x20, (name, mem("sndsong"))
+    del pcm[:]; run(frames)
+    a = array.array("h", bytes(pcm))[::2]
+    rms = (sum(x * x for x in a) / len(a)) ** 0.5
+    crossings = sum((a[i] < 0) != (a[i+1] < 0) for i in range(len(a) - 1))
+    assert rms > 300 and max(map(abs, a)) < 32700 and crossings > 100, (name, rms, crossings)
+    heard[name] = (round(rms), crossings, bytes(pcm))
 def box(): return C.string_at(wram + sym["bg1map"] + (19*32+1)*2, 1)[0] == CODE["BOX_TL"]
 log = []
 def dialog(snap=None):
@@ -76,6 +90,10 @@ def dialog(snap=None):
         else:
             log.append(screen()); tap("A"); run(100)
     raise AssertionError("diálogo sem fim")
+def loud():
+    a = array.array("h", bytes(pcm))
+    return max(map(abs, a), default=0)
+sfx_heard = set()
 def battle():
     run(10); first = True
     for _ in range(200):
@@ -85,7 +103,11 @@ def battle():
             want = 2 if mem("hp") <= 22 and mem("potions") else 1 if mem("mp") >= 4 else 0
             if first: shot(f"batalha{mem('enemy')}"); first = False
             while mem("sel") != want: tap("DOWN" if mem("sel") < want else "UP")
-        tap("A"); run(30)
+        del pcm[:]; tap("A"); run(30)
+        for text, name in (("Vitória", "win"), ("Lia caiu", "lose"), ("Lia atacou", "attack"), ("Pulso do Tempo! Dano", "pulse"), ("O inimigo atacou", "hurt")):
+            if text in screen():
+                assert loud() > 500, "efeito mudo: " + name
+                sfx_heard.add(name)
     raise AssertionError("batalha sem fim")
 def walk(axis, target):
     var = "hx" if axis == "x" else "hy"
@@ -97,33 +119,43 @@ def walk(axis, target):
 def go(*steps):
     for a, v in steps: walk(a, v)
 
-run(60); expect("ECOS DO TEMPO"); expect("Criado e programado por"); expect("André Bismara"); shot("titulo")
-tap("START"); run(30); expect("VILA AURORA"); shot("vila")
+run(60); expect("ECOS DO TEMPO"); expect("Criado e programado por"); expect("André Bismara"); shot("titulo"); listen("title")
+tap("START"); run(30); expect("VILA AURORA"); shot("vila"); listen("village")
 # paredes bloqueiam
 run(200, "LEFT"); assert 13 <= mem("hx") < 112, mem("hx")
 run(150, "RIGHT"); assert mem("hx") > 112
 go(("x", 112))
 go(("y", 64)); dialog("dialogo"); assert mem("flags") == 0
-go(("y", 80), ("x", 48)); tap("A"); run(30); assert mem("cur_map") == 1; shot("passado")
+go(("y", 80), ("x", 48)); tap("A"); run(30); assert mem("cur_map") == 1; shot("passado"); listen("past")
 go(("y", 128), ("x", 112), ("y", 64))
 # derrota: com 1 PV o lobo vence, o roteiro para e dá para tentar de novo
 real_battle = battle
 def poke(n, v): C.memset(wram + sym[n], v, 1)
 def losing():
+    run(10); listen("battle")
     poke("hp", 1); poke("mp", 0); poke("potions", 0); real_battle()
 battle = losing; dialog(); battle = real_battle
 assert mem("level") == 1 and mem("hp") == mem("maxhp") and C.string_at(wram + sym["flags"] + 2, 1)[0] == 0
 poke("potions", 2)
 dialog(); assert mem("level") == 2, "perdeu para o lobo"
 go(("y", 128), ("x", 32), ("y", 160)); tap("A"); run(30); assert mem("cur_map") == 0
-go(("y", 80), ("x", 192)); tap("A"); run(30); assert mem("cur_map") == 2; shot("futuro")
+go(("y", 80), ("x", 192)); tap("A"); run(30); assert mem("cur_map") == 2; shot("futuro"); listen("future")
 go(("y", 128), ("x", 64)); dialog()
 go(("x", 112), ("y", 64)); dialog(); assert mem("level") == 3, "perdeu para a sentinela"
 go(("y", 128), ("x", 208), ("y", 160)); tap("A"); run(30); assert mem("cur_map") == 0
 go(("y", 80), ("x", 112), ("y", 64)); dialog()
 go(("y", 128), ("x", 160)); dialog()
-go(("x", 112), ("y", 160)); tap("A"); run(30); assert mem("cur_map") == 3; shot("torre")
+go(("x", 112), ("y", 160)); tap("A"); run(30); assert mem("cur_map") == 3; shot("torre"); listen("tower")
 go(("y", 64)); dialog()
 run(60); expect("O tempo voltou a correr"); expect("Criado e programado por"); expect("André Bismara"); shot("final")
+listen("ending", 600)
 tap("A"); run(60); expect("Aperte START"); expect("ECOS DO TEMPO")
+for name, (rms, zc, _) in heard.items(): print(f"som {name}: volume {rms}, oscilações {zc}")
+assert len({h[2] for h in heard.values()}) == len(heard) == 7
+if shots:
+    with wave.open(str(shots / "previa.wav"), "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(32040)
+        for name in ("title", "village", "past", "future", "tower", "battle", "ending"): w.writeframes(heard[name][2])
+print("efeitos com som:", sorted(sfx_heard))
+assert {"win", "lose"} <= sfx_heard
 print(f"OK: jogo completo em {total[0]} quadros")

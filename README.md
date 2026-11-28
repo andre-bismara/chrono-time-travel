@@ -47,7 +47,10 @@ As teclas do teclado correspondentes são definidas na configuração de control
 - Fale primeiro com o Prof. Bento (no alto da vila). Para usar um portal, chegue perto e aperte A.
 - Dona Rosa restaura PV e PM e completa suas poções.
 - Cada vitória sobe um nível. Se perder, é só desafiar o inimigo de novo.
-- O jogo é curto, não tem som e não tem salvamento próprio: use o *save state* do emulador.
+- O jogo é curto e não tem salvamento próprio: use o *save state* do emulador.
+
+### Som
+Músicas originais em estilo 8-bit (título, cada época, batalha e final) e efeitos sonoros. Verifique se o som do emulador está ligado.
 
 ---
 
@@ -89,7 +92,10 @@ Keyboard keys for these buttons are set in the emulator's input settings.
   **PV** = HP, **PM** = MP, **Nível** = Level.
 - Dona Rosa restores HP and MP and refills your potions.
 - Each victory raises one level. If you lose, just challenge the enemy again.
-- The game is short, has no sound and no in-game saving: use your emulator's save states.
+- The game is short and has no in-game saving: use your emulator's save states.
+
+### Sound
+Original 8-bit style music (title, each era, battle and ending) and sound effects. Make sure sound is enabled in your emulator.
 
 ---
 

@@ -21,6 +21,9 @@ linest:    .res 2
 src:       .res 2
 
 .bss
+sndseq:  .res 1
+sndsong: .res 1
+blipn:   .res 1
 bg1map:  .res 2048
 oam:     .res 544
 flags:   .res 8
@@ -141,6 +144,7 @@ reset:
   stx $2118
   dey
   bne @vr
+  jsr spc_boot
   vram $1000, #font, 200*16
   vram $2000, #bgtiles, 6*64
   vram $4000, #objtiles, 2048
@@ -166,6 +170,9 @@ title:
   stx joyold
   ldx #$1FFF
   txs
+  stz sndsong
+  lda #MUS_TITLE
+  jsr music
   lda #4
   jsr load_screen
   text 6, 9, t_title
@@ -196,6 +203,8 @@ title:
   and #(JOY_START|JOY_A)
   sep #$20
   beq @wait
+  lda #SFX_CONFIRM
+  jsr sound
   lda seed
   ora #1
   sta seed
@@ -549,6 +558,10 @@ load_screen:
 
 load_map:
   lda cur_map
+  clc
+  adc #MUS_VILLAGE
+  jsr music
+  lda cur_map
   jsr load_screen
   lda cur_map
   rep #$20
@@ -633,6 +646,71 @@ wait_a:
   sep #$20
   beq wait_a
   rts
+
+; ---------------- som ----------------
+spc_boot:                   ; envia o driver pelo protocolo do boot do SPC700
+  rep #$20
+: lda $2140
+  cmp #$BBAA
+  bne :-
+  lda #$0200
+  sta $2142
+  sep #$20
+  lda #1
+  sta $2141
+  lda #$CC
+  sta $2140
+: cmp $2140
+  bne :-
+  ldx #0
+@send:
+  lda spc,x
+  sta $2141
+  txa
+  sta $2140
+: cmp $2140
+  bne :-
+  inx
+  cpx #SPC_SIZE
+  bne @send
+  ldy #$0200
+  sty $2142
+  stz $2141
+  txa
+  inc a
+  bne :+
+  inc a
+: sta $2140
+  sta sndseq
+: cmp $2140
+  bne :-
+: lda $2140                 ; espera o driver avisar que está pronto
+  cmp #$A5
+  bne :-
+  rts
+
+sound:                      ; A = efeito ou música; preserva X e Y
+  phx
+  sta $2141
+  inc sndseq
+  lda sndseq
+  sta $2140
+  ldx #0
+@w:
+  cmp $2140
+  beq @ok
+  dex
+  bne @w
+@ok:
+  plx
+  rts
+
+music:                      ; A = música; não reinicia a que já está tocando
+  cmp sndsong
+  beq :+
+  sta sndsong
+  jmp sound
+: rts
 
 ; ---------------- texto ----------------
 putc:                       ; A = letra, escreve em cursor e avança
@@ -817,7 +895,13 @@ say:                        ; X = fala (páginas separadas por $FD)
   jsr newline
   bra @char
 : jsr putc
-  lda joy
+  inc blipn
+  lda blipn
+  and #3
+  bne :+
+  lda #SFX_BLIP
+  jsr sound
+: lda joy
   and #JOY_A
   bne @char                 ; segurar A acelera
   jsr wait_frame
@@ -832,7 +916,9 @@ arrow:
   at 25, 29
   lda #CH_ARROW
   jsr putc
-  jmp wait_a
+  jsr wait_a
+  lda #SFX_CONFIRM
+  jmp sound
 
 ; ---------------- roteiro ----------------
 fetch:
@@ -897,6 +983,8 @@ op_battle:
   bcs op_end
   jmp run_script
 op_map:
+  lda #SFX_PORTAL
+  jsr sound
   jsr fetch
   sta cur_map
   jsr fetch
@@ -915,12 +1003,16 @@ op_map:
   jmp run_script
 op_heal:
   jsr restore
+  lda #SFX_POTION
+  jsr sound
   jmp run_script
 op_potion:
   lda #3
   sta potions
   jmp run_script
 op_ending:
+  lda #MUS_ENDING
+  jsr music
   lda #4
   jsr load_screen
   text 6, 4, t_end1
@@ -959,6 +1051,8 @@ random:                     ; A = 0..3
 ; ---------------- batalha ----------------
 ; retorna carry = 0 na vitória, 1 na derrota
 battle:
+  lda #MUS_BATTLE
+  jsr music
   lda #4
   jsr load_screen
   load8x enemy
@@ -1006,19 +1100,25 @@ menu:
   lda sel
   beq @input
   dec sel
-  bra @input
+  lda #SFX_CURSOR
+  jsr sound
+  jmp @input
 : bit #$04
   beq :+
   lda sel
   cmp #2
   beq @input
   inc sel
-  bra @input
+  lda #SFX_CURSOR
+  jsr sound
+  jmp @input
 : lda pressed
   and #JOY_A
   bne :+
   jmp @input
-: lda sel
+: lda #SFX_CONFIRM
+  jsr sound
+  lda sel
   bne :+
   jmp @attack
 : cmp #1
@@ -1042,6 +1142,8 @@ menu:
 @heal:
   sta hp
   jsr status
+  lda #SFX_POTION
+  jsr sound
   ldx #t_drink
   jsr message
   jmp enemy_turn
@@ -1050,6 +1152,8 @@ menu:
   clc
   adc atk
   sta dmg
+  lda #SFX_ATTACK
+  jsr sound
   ldx #t_dmg
   bra @hit
 @pulse:
@@ -1070,6 +1174,8 @@ menu:
   adc #2
   adc dmg
   sta dmg
+  lda #SFX_PULSE
+  jsr sound
   ldx #t_pulse
 @hit:
   phx
@@ -1102,6 +1208,10 @@ menu:
   sta atk
   jsr restore
   jsr status
+  lda #MUS_SILENCE
+  jsr music
+  lda #SFX_WIN
+  jsr sound
   ldx #t_win
   jsr message
   jsr load_map
@@ -1120,12 +1230,18 @@ enemy_turn:
   lda #0
 : sta hp
   jsr status
+  lda #SFX_HURT
+  jsr sound
   ldx #t_edmg
   jsr message_dmg
   lda hp
   beq :+
   jmp menu
-: ldx #t_lose
+: lda #MUS_SILENCE
+  jsr music
+  lda #SFX_LOSE
+  jsr sound
+  ldx #t_lose
   jsr message
   jsr restore
   jsr load_map
