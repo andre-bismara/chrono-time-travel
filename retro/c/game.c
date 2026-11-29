@@ -23,8 +23,11 @@ uint8_t mode, cur_map, hx, hy, face, hp, maxhp, mp, maxmp, atk, level, potions, 
 uint8_t flags[8];
 static uint8_t seed, steps, song, text_row, text_col;
 
+/* Wait for the next video frame. */
 static void frame(void) { hal_frame(); }
+/* Wait until a confirm button is pressed. */
 static void wait_confirm(void) { do frame(); while (!(pressed & CONFIRM)); }
+/* Change the music unless that song is already playing (0xFF = silence). */
 static void play_song(uint8_t id) {
     if (song == id) return;
     song = id;
@@ -32,8 +35,11 @@ static void play_song(uint8_t id) {
 }
 
 /* ---------------- texto e caixas ---------------- */
+/* Move the text cursor. */
 static void at(uint8_t row, uint8_t col) { text_row = row; text_col = col; }
+/* Write one tile and advance. */
 static void putc_(uint8_t tile) { put(text_row, text_col++, tile); }
+/* Print a string by id (254 = new line). */
 static void print(uint8_t row, uint8_t col, uint8_t id) {
     const uint8_t *s = strings[id];
     uint8_t c;
@@ -42,6 +48,7 @@ static void print(uint8_t row, uint8_t col, uint8_t id) {
         if (c == 254) at(text_row + 1, col); else putc_(c);
     }
 }
+/* Print a number from 0 to 255. */
 static void number(uint8_t value) {                /* escreve onde o texto parou */
     uint8_t h = 0, t = 0;
     while (value >= 100) { value -= 100; h++; }
@@ -50,6 +57,7 @@ static void number(uint8_t value) {                /* escreve onde o texto parou
     if (h || t) putc_(digit_tiles[t]);
     putc_(digit_tiles[value]);
 }
+/* Draw a dialogue box. */
 static void box(uint8_t top) {                     /* caixa de 20x6 */
     uint8_t r, c, left, mid, right;
     for (r = 0; r < 6; r++) {
@@ -64,9 +72,11 @@ static void box(uint8_t top) {                     /* caixa de 20x6 */
 
 /* ---------------- cenário ---------------- */
 static const uint8_t *entity;
+/* Is this entity shown, given the story flags? */
 static uint8_t visible(const uint8_t *e) {
     return (!e[3] || flags[e[3]]) && (!e[4] || !flags[e[4]]);
 }
+/* Visible entity at a map position, if any. */
 static const uint8_t *find_entity(uint8_t x, uint8_t y) {
     const uint8_t *e;
     for (e = entities[cur_map]; *e != 255; e += 6)
@@ -74,14 +84,17 @@ static const uint8_t *find_entity(uint8_t x, uint8_t y) {
     return 0;
 }
 
+/* Draw a 16x16 block from four tiles. */
 static void metatile(uint8_t row, uint8_t col, const uint8_t *t) {
     put(row, col, t[0]); put(row, col + 1, t[1]);
     put(row + 1, col, t[2]); put(row + 1, col + 1, t[3]);
 }
+/* Draw a character over its ground type. */
 static void sprite(uint8_t row, uint8_t col, uint8_t id, uint8_t ground) {
     metatile(row, col, &sprite_tiles[((uint16_t)id << 3) + (ground == 5 ? 4 : 0)]);
 }
 
+/* Camera position that follows the hero without leaving the map. */
 static uint8_t camera(uint8_t pos, uint8_t view, uint8_t size) {
     int8_t c = pos - (view >> 1);
     if (c < 0) c = 0;
@@ -89,6 +102,7 @@ static uint8_t camera(uint8_t pos, uint8_t view, uint8_t size) {
     return c;
 }
 
+/* Draw the visible map, characters and place name. */
 static void draw_world(void) {
     static const uint8_t hero[4] = { S_LIA_DOWN, S_LIA_UP, S_LIA_LEFT, S_LIA_RIGHT };
     uint8_t x, y, mx, my, ground;
@@ -117,11 +131,13 @@ static void draw_world(void) {
 #endif
 }
 
+/* Clear the whole screen. */
 static void clear_screen(void) {
     uint8_t r, c;
     for (r = 0; r < SCREEN_H; r++)
         for (c = 0; c < SCREEN_W; c++) put(r, c, 0);
 }
+/* Fill the title, battle and ending background. */
 static void arena(void) {                          /* fundo das telas de título, batalha e final */
     uint8_t r, c;
     hal_colors(0, palettes[4], 16);
@@ -129,6 +145,7 @@ static void arena(void) {                          /* fundo das telas de título
         for (c = 0; c < SCREEN_W; c += 2) metatile(r, c, &meta_tiles[0]);
 }
 
+/* Load the current map: music, colours and drawing. */
 static void load_map(void) {
     play_song(SONG_VILLAGE + cur_map);
     clear_screen();
@@ -137,6 +154,7 @@ static void load_map(void) {
 }
 
 /* ---------------- diálogo ---------------- */
+/* Show dialogue page by page with a typing effect. */
 static void say(uint8_t id, uint8_t top) {
     const uint8_t *s = strings[id];
     uint8_t c, row, col, blip = 0;
@@ -158,10 +176,12 @@ static void say(uint8_t id, uint8_t top) {
 
 /* ---------------- batalha ---------------- */
 #define BOX_ROW (UI_Y + 12)
+/* Small pseudo-random number (0..3). */
 static uint8_t random4(void) {
     seed = (seed << 1) ^ ((seed & 0x80) ? 0x1D : 0);
     return seed & 3;
 }
+/* Print level, HP, MP and enemy HP. */
 static void status(void) {
     uint8_t c;
     for (c = 0; c < 20; c++) { put(UI_Y + 10, UI_X + c, TILE_SPACE); put(UI_Y + 11, UI_X + c, TILE_SPACE); }
@@ -171,6 +191,7 @@ static void status(void) {
     print(UI_Y + 1, UI_X + 1, T_ENEMY); text_col++; number(ehp);
     putc_(TILE_SPACE); putc_(TILE_SPACE);
 }
+/* Show or hide the enemy sprites. */
 static void battle_sprites(uint8_t show) {
     uint8_t r, boss = enemy == 2;
     for (r = 3; r < 7; r += 2) {
@@ -179,12 +200,14 @@ static void battle_sprites(uint8_t show) {
         else metatile(UI_Y + r, UI_X + 9, &meta_tiles[0]);
     }
 }
+/* Show a message and wait. */
 static void message(uint8_t id) {
     mode = MESSAGE;
     box(BOX_ROW);
     print(BOX_ROW + 1, UI_X + 1, id);
     wait_confirm();
 }
+/* Show a message with a damage value and wait. */
 static void message_damage(uint8_t id, uint8_t damage) {
     mode = MESSAGE;
     box(BOX_ROW);
@@ -194,6 +217,7 @@ static void message_damage(uint8_t id, uint8_t damage) {
     wait_confirm();
 }
 
+/* Battle menu; returns the chosen option. */
 static uint8_t menu(void) {
     uint8_t i;
     box(BOX_ROW);
@@ -213,6 +237,7 @@ static uint8_t menu(void) {
 }
 
 /* devolve 1 em caso de derrota */
+/* Turn-based battle. */
 static uint8_t battle(void) {
     uint8_t choice, damage, i;
     play_song(SONG_BATTLE);
@@ -275,6 +300,7 @@ static uint8_t battle(void) {
 }
 
 /* ---------------- roteiro ---------------- */
+/* Show the final screen. */
 static void ending(void) {
     play_song(SONG_ENDING);
     arena();
@@ -290,6 +316,7 @@ static void ending(void) {
     wait_confirm();
 }
 
+/* Resolve a two-byte script jump address. */
 static const uint8_t *jump_target(const uint8_t *p) {
     uint16_t at = p[1];
     at = at * 256 + p[0];
@@ -297,6 +324,7 @@ static const uint8_t *jump_target(const uint8_t *p) {
 }
 
 /* devolve 1 quando o jogo terminou */
+/* Story script interpreter. */
 static uint8_t run_script(uint8_t id) {
     const uint8_t *p = &script[script_start[id]];
     uint8_t flag;
@@ -329,6 +357,7 @@ static uint8_t run_script(uint8_t id) {
 }
 
 /* ---------------- principal ---------------- */
+/* Title screen and new game setup. */
 static void title(void) {
     uint8_t i;
     play_song(SONG_TITLE);
@@ -351,6 +380,7 @@ static void title(void) {
     load_map();
 }
 
+/* Move the hero one tile if the destination is free. */
 static void step(void) {
     uint8_t x = hx, y = hy;
     if (pad & PAD_UP) { y--; face = 1; }
@@ -362,6 +392,7 @@ static void step(void) {
     draw_world();
 }
 
+/* Return an entity next to the hero, if any. */
 static const uint8_t *neighbour(void) {
     const uint8_t *e;
     for (e = entities[cur_map]; *e != 255; e += 6)
@@ -369,6 +400,7 @@ static const uint8_t *neighbour(void) {
     return 0;
 }
 
+/* Main loop: walk around and trigger scripts. */
 void main(void) {
     const uint8_t *e;
     hal_init(tiles, TILE_COUNT);

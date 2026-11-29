@@ -8,6 +8,7 @@ JOY_START = $1000
 BOX_PAL   = $20          ; BG1 com prioridade
 
 .zeropage
+; Direct-page variables: frame, joypad and pointers.
 nmi_count: .res 1
 ready:     .res 1
 joy:       .res 2
@@ -24,6 +25,7 @@ src:       .res 2
 sndseq:  .res 1
 sndsong: .res 1
 blipn:   .res 1
+; Game state: screen buffer, sprites, story flags, player, enemy and scratch.
 bg1map:  .res 2048
 oam:     .res 544
 flags:   .res 8
@@ -55,6 +57,7 @@ spr_y:   .res 1
 spr_t:   .res 1
 spr_a:   .res 1
 
+; load8x: load an unsigned byte into X.
 .macro load8x addr       ; X = byte sem sinal
   rep #$20
   lda addr
@@ -62,21 +65,25 @@ spr_a:   .res 1
   tax
   sep #$20
 .endmacro
+; at: move the text cursor to a row and column.
 .macro at row, col
   ldx #((row*32+col)*2)
   stx cursor
   stx linest
 .endmacro
+; text: print a string at a position.
 .macro text row, col, str
   at row, col
   ldx #str
   jsr print
 .endmacro
+; number: print a byte variable at a position.
 .macro number row, col, var
   at row, col
   lda var
   jsr print_num
 .endmacro
+; vram: copy a block to video memory by DMA.
 .macro vram dest, source, len
   ldx #dest
   stx $2116
@@ -90,6 +97,7 @@ spr_a:   .res 1
   lda #1
   sta $420B
 .endmacro
+; cgram: copy colours to palette memory by DMA.
 .macro cgram index, source, len
   lda #index
   sta $2121
@@ -105,6 +113,7 @@ spr_a:   .res 1
 .endmacro
 
 .code
+; reset: power-on setup of CPU, video, RAM and sound, then the title screen.
 reset:
   sei
   clc
@@ -165,6 +174,7 @@ reset:
   lda #$13
   sta $212C
 
+; title: show the title screen, wait for the player and start a new game.
 title:
   ldx #$01FF
   stx joyold
@@ -235,6 +245,7 @@ title:
   jsr load_map
 
 ; ---------------- exploração ----------------
+; main_loop: draw the world, then interact (A) or walk.
 main_loop:
   jsr draw_world
   jsr wait_frame
@@ -248,6 +259,7 @@ main_loop:
   jsr step
   bra main_loop
 
+; step: move one pixel in the held direction unless blocked.
 step:
   lda hx
   sta nx
@@ -287,6 +299,7 @@ step:
   rts
 
 ; carry = 1 se (nx,ny) colide com o cenário ou com um personagem
+; blocked: test the hero's corners against scenery and characters.
 blocked:
   lda cur_map
   rep #$20
@@ -296,6 +309,7 @@ blocked:
   lda tbl_col,x
   sta ptr
   sep #$20
+; corner: check one corner of the new position.
 .macro corner dx_, dy_
   lda ny
   clc
@@ -357,6 +371,7 @@ abs8:                       ; |resultado de uma subtração| (usa o carry)
 : rts
 
 ; percorre as entidades visíveis: carry = 1 quando acabam
+; first_entity: start iterating the current map's visible characters and objects.
 first_entity:
   lda cur_map
   rep #$20
@@ -367,6 +382,7 @@ first_entity:
   sta ent
   sep #$20
   bra check_entity
+; next_entity: advance to the next entry.
 next_entity:
   rep #$20
   lda ent
@@ -374,6 +390,7 @@ next_entity:
   adc #7
   sta ent
   sep #$20
+; check_entity: skip entries hidden by story flags.
 check_entity:
   lda (ent)
   cmp #$FF
@@ -396,6 +413,7 @@ check_entity:
   sec
   rts
 
+; interact: run the script of a character within reach.
 interact:
   jsr first_entity
 @l:
@@ -426,6 +444,7 @@ interact:
 @none:
   rts
 
+; draw_world: draw the hero and the visible entities as sprites.
 draw_world:
   jsr oam_clear
   lda walk
@@ -475,11 +494,13 @@ draw_world:
 @done:
   rts
 
+; put_at: set position, then add a sprite (put_sprite).
 put_at:                     ; A = x, Y = y, spr_t = desenho
   sta spr_x
   tya
   sta spr_y
   stz spr_a
+; put_sprite: append one sprite to the OAM buffer.
 put_sprite:
   ldx oamidx
   lda spr_x
@@ -498,6 +519,7 @@ put_sprite:
   stx oamidx
   rts
 
+; oam_clear: hide all sprites.
 oam_clear:
   ldx #0
   stx oamidx
@@ -522,6 +544,7 @@ oam_clear:
   rts
 
 ; A = cenário. Carrega com a tela apagada.
+; load_screen: load one background and its palette.
 load_screen:
   pha
   stz $4200
@@ -556,6 +579,7 @@ load_screen:
   sta $4200
   rts
 
+; load_map: switch music, load the current map and print its name.
 load_map:
   lda cur_map
   clc
@@ -576,6 +600,7 @@ load_map:
   plx
   jmp print
 
+; upload: copy the text/background buffer and sprites to video hardware.
 upload:
   lda #$80
   sta $2115
@@ -593,6 +618,7 @@ upload:
   sta $420B
   rts
 
+; nmi: during vblank, upload the frame if it is ready.
 nmi:
   rep #$30
   pha
@@ -608,11 +634,13 @@ nmi:
   ply
   plx
   pla
+; irq: unused interrupts return immediately.
 irq:
   rti
 .a8
 .i16
 
+; wait_frame: wait for the next frame and read newly pressed buttons.
 wait_frame:
   lda #1
   sta ready
@@ -638,6 +666,7 @@ wait_frame:
   sep #$20
   rts
 
+; wait_a: wait until A or Start is pressed.
 wait_a:
   jsr wait_frame
   rep #$20
@@ -648,6 +677,7 @@ wait_a:
   rts
 
 ; ---------------- som ----------------
+; spc_boot: upload the sound driver to the SPC700.
 spc_boot:                   ; envia o driver pelo protocolo do boot do SPC700
   rep #$20
 : lda $2140
@@ -689,6 +719,7 @@ spc_boot:                   ; envia o driver pelo protocolo do boot do SPC700
   bne :-
   rts
 
+; sound: send a sound or music command to the driver.
 sound:                      ; A = efeito ou música; preserva X e Y
   phx
   sta $2141
@@ -705,6 +736,7 @@ sound:                      ; A = efeito ou música; preserva X e Y
   plx
   rts
 
+; music: play a song unless it is already playing.
 music:                      ; A = música; não reinicia a que já está tocando
   cmp sndsong
   beq :+
@@ -713,6 +745,7 @@ music:                      ; A = música; não reinicia a que já está tocando
 : rts
 
 ; ---------------- texto ----------------
+; putc: write one character and advance the cursor.
 putc:                       ; A = letra, escreve em cursor e avança
   ldx cursor
   sta bg1map,x
@@ -723,6 +756,7 @@ putc:                       ; A = letra, escreve em cursor e avança
   stx cursor
   rts
 
+; newline: move the cursor to the start of the next line.
 newline:
   rep #$20
   lda linest
@@ -733,6 +767,7 @@ newline:
   sep #$20
   rts
 
+; print: draw a zero-terminated string ($FE = new line).
 print:                      ; X = texto terminado em zero
   stx src
 @l:
@@ -751,6 +786,7 @@ print:                      ; X = texto terminado em zero
 @end:
   rts
 
+; print_num: draw a byte as a number, 3 columns wide.
 print_num:                  ; A = 0..255, ocupa 3 colunas
   stz count
   ldy #0
@@ -806,6 +842,7 @@ print_num:                  ; A = 0..255, ocupa 3 colunas
   rts
 
 ; caixa nas linhas Y=topo .. A=base, colunas 1..30
+; draw_box: draw a dialogue/menu box between two rows.
 draw_box:
   sta tmp2
   tya
@@ -853,6 +890,7 @@ draw_box:
   bra @row
 @end:
   rts
+; fill28: write the same character 28 times.
 fill28:
   pha
   lda #28
@@ -866,6 +904,7 @@ fill28:
   bne @l
   rts
 
+; clear_rows: erase the bottom text area.
 clear_rows:                 ; apaga as linhas 17..27
   ldx #(17*64)
 @l:
@@ -875,6 +914,7 @@ clear_rows:                 ; apaga as linhas 17..27
   bne @l
   rts
 
+; say: show dialogue page by page with a typing effect (hold A to speed up).
 say:                        ; X = fala (páginas separadas por $FD)
   stx src
 @page:
@@ -912,6 +952,7 @@ say:                        ; X = fala (páginas separadas por $FD)
 @pause:
   jsr arrow
   jmp clear_rows
+; arrow: show the continue arrow and wait for the button.
 arrow:
   at 25, 29
   lda #CH_ARROW
@@ -921,12 +962,14 @@ arrow:
   jmp sound
 
 ; ---------------- roteiro ----------------
+; fetch: read the next script byte.
 fetch:
   lda (sptr)
   ldx sptr
   inx
   stx sptr
   rts
+; fetchw: read the next script word.
 fetchw:
   rep #$20
   lda (sptr)
@@ -936,6 +979,7 @@ fetchw:
   sep #$20
   rts
 
+; run_script: story interpreter; dispatch the next opcode.
 run_script:
   jsr fetch
   rep #$20
@@ -944,14 +988,18 @@ run_script:
   tax
   sep #$20
   jmp (op_table,x)
+; Opcode handler table.
 op_table:
   .word op_end, op_say, op_set, op_ifset, op_battle, op_map, op_heal, op_potion, op_ending, op_jump
+; op_end: finish the script.
 op_end:
   rts
+; op_say: show dialogue.
 op_say:
   jsr fetchw
   jsr say
   bra run_script
+; op_set: set a story flag.
 op_set:
   jsr fetch
   rep #$20
@@ -961,6 +1009,7 @@ op_set:
   lda #1
   sta flags,x
   bra run_script
+; op_ifset: jump if a flag is set.
 op_ifset:
   jsr fetch
   rep #$20
@@ -972,16 +1021,19 @@ op_ifset:
   beq run_script
   stx sptr
   bra run_script
+; op_jump: unconditional jump.
 op_jump:
   jsr fetchw
   stx sptr
   jmp run_script
+; op_battle: fight an enemy.
 op_battle:
   jsr fetch
   sta enemy
   jsr battle
   bcs op_end
   jmp run_script
+; op_map: travel to another map.
 op_map:
   lda #SFX_PORTAL
   jsr sound
@@ -1001,15 +1053,18 @@ op_map:
   sta hy
   jsr load_map
   jmp run_script
+; op_heal: restore the player.
 op_heal:
   jsr restore
   lda #SFX_POTION
   jsr sound
   jmp run_script
+; op_potion: refill potions.
 op_potion:
   lda #3
   sta potions
   jmp run_script
+; op_ending: show the final screen, then return to the title.
 op_ending:
   lda #MUS_ENDING
   jsr music
@@ -1032,6 +1087,7 @@ op_ending:
   jsr wait_a
   jmp title
 
+; restore: refill HP and MP.
 restore:
   lda maxhp
   sta hp
@@ -1039,6 +1095,7 @@ restore:
   sta mp
   rts
 
+; random: small pseudo-random number from a shift register.
 random:                     ; A = 0..3
   lda seed
   asl
@@ -1050,6 +1107,7 @@ random:                     ; A = 0..3
 
 ; ---------------- batalha ----------------
 ; retorna carry = 0 na vitória, 1 na derrota
+; battle: turn-based fight against the current enemy.
 battle:
   lda #MUS_BATTLE
   jsr music
@@ -1076,6 +1134,7 @@ battle:
   ldy #17
   lda #26
   jsr draw_box
+; menu: choose attack, time pulse or potion.
 menu:
   jsr status
   jsr clear_message
@@ -1217,6 +1276,7 @@ menu:
   jsr load_map
   clc
   rts
+; enemy_turn: the enemy attacks; handle defeat or return to the menu.
 enemy_turn:
   load8x enemy
   jsr random
@@ -1248,6 +1308,7 @@ enemy_turn:
   sec
   rts
 
+; mark: draw the selection arrow if this option is chosen.
 mark:                       ; desenha ">" se A = opção escolhida
   cmp sel
   bne :+
@@ -1256,6 +1317,7 @@ mark:                       ; desenha ">" se A = opção escolhida
 : lda #CH_SPACE
   jmp putc
 
+; status: print level, HP, MP and enemy HP.
 status:
   text 15, 2, t_lv
   number 15, 8, level
@@ -1270,6 +1332,7 @@ status:
   number 4, 22, ehp
   rts
 
+; clear_message: erase the message area.
 clear_message:
   ldy #21
 @row:
@@ -1289,6 +1352,7 @@ clear_message:
   bne @row
   rts
 
+; message: show a line of text and wait for A.
 message:                    ; X = texto; espera A
   phx
   jsr clear_message
@@ -1296,6 +1360,7 @@ message:                    ; X = texto; espera A
   plx
   jsr print
   jmp wait_a
+; message_dmg: show text followed by the damage value.
 message_dmg:                ; X = texto seguido do valor do dano
   phx
   jsr clear_message
@@ -1308,6 +1373,7 @@ message_dmg:                ; X = texto seguido do valor do dano
   jsr print_num
   jmp wait_a
 
+; battle_sprites: draw the hero and the enemy.
 battle_sprites:
   jsr oam_clear
   lda #SPR_LIA_UP
@@ -1331,6 +1397,7 @@ battle_sprites:
   jsr put_at
 : rts
 
+; blink: flash the enemy when hit.
 blink:
   lda #24
   sta tmp2

@@ -24,6 +24,7 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback, Runn
     private volatile int touchPad, keyPad;
     private Thread thread;
 
+    /** Create the view and keep the screen on. */
     GameView(Context context, int sampleRate) {
         super(context);
         this.sampleRate = sampleRate;
@@ -31,16 +32,19 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback, Runn
         setKeepScreenOn(true);
     }
 
+    /** Set or clear a button from a keyboard or gamepad. */
     void key(int bit, boolean down) {
         keyPad = down ? keyPad | bit : keyPad & ~bit;
     }
 
+    /** Release every button. */
     void releaseAll() {
         keyPad = 0;
         touchPad = 0;
     }
 
     // posições dos botões, proporcionais à altura da tela
+    /** Button positions, proportional to the screen height. */
     private float radius() { return getHeight() * 0.17f; }
     private float padX() { return getHeight() * 0.22f; }
     private float padY() { return getHeight() * 0.70f; }
@@ -48,6 +52,7 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback, Runn
     private float aRadius() { return getHeight() * 0.12f; }
     private float startY() { return getHeight() * 0.20f; }
 
+    /** Convert touches into pressed buttons. */
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         int pad = 0;
@@ -69,6 +74,7 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback, Runn
         return true;
     }
 
+    /** Draw the on-screen controls. */
     private void drawButtons(Canvas c, int pad) {
         float r = radius(), x = padX(), y = padY(), w = r * 0.36f;
         paint.setColor(Color.argb(70, 255, 255, 255));
@@ -79,6 +85,7 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback, Runn
         button(c, "START", rightX(), startY(), aRadius() * 0.75f, (pad & Emulator.START) != 0);
     }
 
+    /** Draw one round button. */
     private void button(Canvas c, String label, float x, float y, float r, boolean pressed) {
         paint.setColor(Color.argb(pressed ? 160 : 70, 255, 255, 255));
         c.drawCircle(x, y, r, paint);
@@ -87,6 +94,7 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback, Runn
         c.drawText(label, x, y - (paint.ascent() + paint.descent()) / 2, paint);
     }
 
+    /** Emulation loop: run a frame, draw it, play audio and pace to 60 fps. */
     @Override
     public void run() {
         int minimum = AudioTrack.getMinBufferSize(sampleRate,
@@ -136,6 +144,7 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback, Runn
         track.release();
     }
 
+    /** Start the emulation thread. */
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
         running = true;
@@ -143,9 +152,11 @@ final class GameView extends SurfaceView implements SurfaceHolder.Callback, Runn
         thread.start();
     }
 
+    /** Nothing to do on resize. */
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {}
 
+    /** Stop the thread and release buttons. */
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         running = false;

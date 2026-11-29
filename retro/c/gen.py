@@ -9,6 +9,7 @@ from platlib import c_array, encode_tiles, color, stream
 G = runpy.run_path(str(ROOT / "tools/gen.py"))
 WIDTH = 18                      # colunas de texto dentro da caixa (tela de 20)
 
+# Split a line of dialogue into pages of up to 4 lines.
 def say(speaker, text):
     """Quebra uma fala em páginas de até 4 linhas."""
     lines = textwrap.wrap(text.replace("aperte A", "aperte o botão"), WIDTH)
@@ -32,9 +33,11 @@ UI = dict(
     fim="FIM", thanks="Obrigado por jogar!", author1="Criado e programado", author2="por André Bismara")
 PLACES = ["VILA AURORA\nANO 512", "FLORESTA ANTIGA\nANO 12", "CIDADE EM RUÍNAS\nANO 2999", "TORRE DO TEMPO"]
 
+# Write data.h for one platform from the SNES version's content.
 def generate(plat, work):
     glyphs, SPR, COL = G["glyphs"], G["SPR"], G["COL"]
     strings = []
+    # Id of a string, adding it if new.
     def sid(text):
         if text not in strings:
             strings.append(text)
@@ -62,6 +65,7 @@ def generate(plat, work):
 
     # ---- gráficos (sem repetidos) ----
     tiles = []
+    # Index of a tile, adding it if new.
     def add(px):
         px = tuple(px)
         if px not in tiles:
@@ -74,6 +78,7 @@ def generate(plat, work):
         rows = glyphs[c]
         code[c] = add([2 if y < len(rows) and 1 <= x <= len(rows[y]) and rows[y][x-1] == "#" else 1
                        for y in range(8) for x in range(8)])
+    # Box border colour by distance from the edge.
     def edge(d): return 8 if d in (2, 3) else 1
     box = [add([edge(f(x, y)) for y in range(8) for x in range(8)]) for f in [
         lambda x, y: min(x, y), lambda x, y: y, lambda x, y: min(7-x, y), lambda x, y: x,

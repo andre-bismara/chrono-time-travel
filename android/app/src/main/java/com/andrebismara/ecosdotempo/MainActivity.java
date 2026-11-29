@@ -10,10 +10,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
+/** App entry point: loads the game and forwards input. */
 public final class MainActivity extends Activity {
     private static int sampleRate; // o jogo é carregado uma única vez por processo
     private GameView view;
 
+    /** Load the ROM once and show the game view. */
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -27,6 +29,7 @@ public final class MainActivity extends Activity {
         setContentView(view);
     }
 
+    /** Read the bundled ROM from the assets. */
     private byte[] readRom() {
         try (InputStream in = getAssets().open("ecos-do-tempo.sfc")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -38,6 +41,7 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Go full screen, or release buttons when focus is lost. */
     @Override
     @SuppressWarnings("deprecation")
     public void onWindowFocusChanged(boolean focused) {
@@ -53,6 +57,7 @@ public final class MainActivity extends Activity {
     }
 
     // teclado e controle físico
+    /** Map a key code to an emulator button. */
     private static int bit(int code) {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP: return Emulator.UP;
@@ -69,6 +74,7 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Forward physical keys to the game. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int bit = bit(event.getKeyCode());

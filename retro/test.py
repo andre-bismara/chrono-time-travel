@@ -12,6 +12,7 @@ G = runpy.run_path(str(HERE.parent / "tools/gen.py"))
 
 CORES = Path("/usr/lib/x86_64-linux-gnu/libretro")
 SETUP = {"md": ("genesis_plus_gx", ".md"), "gg": ("genesis_plus_gx", ".gg"), "gb": ("gambatte", ".gb")}
+# Play one platform from start to finish in a libretro core.
 def play(plat, shots):
     name, ext = SETUP[plat]
     path = HERE / "build" / ("ecos-do-tempo" + ext)
@@ -19,6 +20,7 @@ def play(plat, shots):
     core = C.CDLL(str(CORES / f"{name}_libretro.so"))
     frame = {"img": None, "fmt": 0, "pad": set()}
     pcm = bytearray()
+    # libretro environment callback.
     def env(cmd, data):
         if cmd == 3:                        # can duplicate frames
             C.cast(data, C.POINTER(C.c_bool))[0] = True
@@ -27,10 +29,12 @@ def play(plat, shots):
             frame["fmt"] = C.cast(data, C.POINTER(C.c_int))[0]
             return True
         return False
+    # Capture a video frame.
     def video(data, w, h, pitch):
         if data:
             raw = {1: "BGRX", 2: "BGR;16", 0: "BGR;15"}[frame["fmt"]]
             frame["img"] = Image.frombytes("RGB", (w, h), C.string_at(data, pitch * h), "raw", raw, pitch)
+    # Capture audio.
     def batch(data, n):
         pcm.extend(C.string_at(data, n * 4)); return n
     types = [("environment", C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_void_p), env),
@@ -45,6 +49,7 @@ def play(plat, shots):
     for n, t, f in types:
         keep.append(t(f))
         getattr(core, "retro_set_" + n)(keep[-1])
+    # libretro game info structure.
     class Info(C.Structure):
         _fields_ = [("path", C.c_char_p), ("data", C.c_void_p), ("size", C.c_size_t), ("meta", C.c_char_p)]
     core.retro_init()
@@ -57,24 +62,29 @@ def play(plat, shots):
 
     sym = platlib.symbols(plat, HERE / "build" / plat)
     base = {"md": 0xFF0000, "gb": 0xC000, "gg": 0xC000}[plat]
+    # Read a game variable from emulated RAM.
     def read(var, size=1, offset=0):
         at = (sym[var] & 0xFFFFFF) - base + offset
         if plat == "md":                    # 68000 memory is stored byte swapped
             return int.from_bytes(bytes(C.string_at(ram + ((at + i) ^ 1), 1)[0] for i in range(size)), "big")
         return int.from_bytes(C.string_at(ram + at, size), "little")
     total = [0]
+    # Run n frames holding the given buttons.
     def run(n=1, *keys):
         frame["pad"] = set(keys)
         for _ in range(n):
             core.retro_run(); total[0] += 1
             assert total[0] < 60000, "took too long"
+    # Press and release a button.
     def tap(*keys): run(2, *keys); run(2)
+    # Save a screenshot.
     def shot(label):
         if shots:
             run(3)
             w, h = frame["img"].size
             k = 4 if w <= 160 else 2
             frame["img"].resize((w * k, h * k), Image.NEAREST).save(shots / f"{plat}-{label}.png")
+    # Measure the loudness of the current audio.
     def sound(label):
         del pcm[:]; run(120)
         a = array.array("h", bytes(pcm))[::2]
@@ -87,10 +97,13 @@ def play(plat, shots):
     A, START, UP, DOWN, LEFT, RIGHT = 8, 3, 4, 5, 6, 7
     TITLE, WALK, DIALOG, MENU, MESSAGE, ENDING = range(6)
     taken = set()
+    # Save one screenshot per label.
     def snap(label):
         if label not in taken:
             taken.add(label); shot(label)
+    # Read the story flags.
     def flags(): return [read("flags", 1, i) for i in range(8)]
+    # Entities currently visible on the map.
     def visible():
         f = flags()
         out = []
@@ -98,6 +111,7 @@ def play(plat, shots):
             if (not need or f[G["F"][need]]) and not (hide and f[G["F"][hide]]):
                 out.append((script, x, y))
         return out
+    # Find the key presses that walk to a character.
     def path_to(script):
         ents = visible()
         tx, ty = next((x, y) for s, x, y in ents if s == script)
@@ -115,6 +129,7 @@ def play(plat, shots):
         raise AssertionError(f"no way to {script}")
     music = {}
     battles = [0]
+    # Walk to a character and play through the interaction.
     def visit(script, label=None):
         for key in path_to(script):
             before = read("hx"), read("hy")

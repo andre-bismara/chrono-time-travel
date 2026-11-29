@@ -3,16 +3,23 @@ BASE = 0x0200
 TICKS = 64                      # o driver avança 64 vezes por segundo
 
 
+# Minimal assembler for the SPC700 instructions used by the driver.
 class Asm:
     """Montador mínimo: só as instruções do SPC700 usadas pelo driver."""
+    # Start with empty code, labels and fixups.
     def __init__(self):
         self.code, self.labels, self.fix = bytearray(), {}, []
+    # Define a label at the current position.
     def label(self, name): self.labels[name] = BASE + len(self.code)
+    # Append raw bytes.
     def b(self, *v): self.code += bytes(v)
+    # Instruction with a relative branch target.
     def rel(self, op, target):
         self.b(op, 0); self.fix.append((len(self.code) - 1, target, "rel", 0))
+    # Instruction with an absolute address.
     def abs(self, op, target, add=0):
         self.b(op, 0, 0); self.fix.append((len(self.code) - 2, target, "abs", add))
+    # Resolve all labels and return the machine code.
     def done(self):
         for pos, target, kind, add in self.fix:
             addr = self.labels[target] + add
@@ -26,10 +33,12 @@ class Asm:
 
 
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+# Note name to number (0 = rest).
 def note(name):                 # "C4" -> 1..N ; "-" -> pausa
     if name == "-": return 0
     return (int(name[-1]) - 2) * 12 + NAMES.index(name[:-1]) + 1
 
+# Encode a note sequence with durations.
 def seq(text, unit):            # "C4 E4:2 -" : duração em múltiplos de unit
     out = []
     for tok in text.split():
@@ -39,6 +48,7 @@ def seq(text, unit):            # "C4 E4:2 -" : duração em múltiplos de unit
         out += [note(n), d]
     return bytes(out + [0xFF])
 
+# Total duration of an encoded sequence.
 def length(data): return sum(data[1:-1:2])
 
 # ---------- músicas originais: (melodia, baixo, duração da unidade) ----------
@@ -76,6 +86,7 @@ SONG_ID = {n: i for i, n in enumerate(SONGS)}
 SFX_ID = {n: i + 1 for i, n in enumerate(SFX)}     # 1 = blip (baixa prioridade)
 
 
+# Encode a looping BRR sample block.
 def brr(samples):               # 16 amostras de -8..7, um bloco em loop
     assert len(samples) == 16
     return bytes([0xB3] + [((samples[i] & 15) << 4) | (samples[i+1] & 15) for i in range(0, 16, 2)])
@@ -84,12 +95,15 @@ WAVES = [brr([6]*8 + [-6]*8), brr([6]*4 + [-3]*12),
          brr([0, 2, 4, 6, 7, 6, 4, 2, 0, -2, -4, -6, -7, -6, -4, -2])]
 
 
+# Build the SPC700 driver, samples, songs and effects.
 def build():
     a = Asm()
     LAST, TMP, KON, CMD = 0, 1, 2, 3
     PTR, START, TIMER, ACT = 0x10, 0x16, 0x1C, 0x1F        # 3 vozes: melodia, baixo, efeitos
     VOL = [0x26, 0x34, 0x48]
+    # Emit code writing a constant to a DSP register.
     def dsp(reg, val): a.b(0x8F, reg, 0xF2, 0x8F, val, 0xF3)
+    # Emit code writing the accumulator to a DSP register.
     def dsp_a(reg): a.b(0x8F, reg, 0xF2, 0xC4, 0xF3)
 
     a.b(0x20, 0xCD, 0xEF, 0xBD)                            # clrp; pilha
@@ -163,6 +177,7 @@ def build():
         freq = 440 * 2 ** ((n - 1 + 36 - 69) / 12)
         a.code += round(freq * 16 * 4096 / 32000).to_bytes(2, "little")
     table = []
+    # Append a labelled data stream.
     def stream(name, data):
         a.label(name); a.code += data
     for name, (mel, bass, unit) in SONGS.items():
@@ -171,6 +186,7 @@ def build():
         stream("m_" + name, m); stream("b_" + name, b)
     for name, (inst, notes, unit) in SFX.items():
         stream("s_" + name, bytes([inst]) + seq(notes, unit))
+    # Reserve a table entry pointing to a label.
     def word(label):
         table.append((len(a.code), label)); a.b(0, 0)
     a.label("songs")

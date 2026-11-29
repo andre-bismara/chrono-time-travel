@@ -8,12 +8,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 import audio
 
 out = []
+# Append labelled bytes to the assembly output.
 def emit(label, data):
     out.append(f"{label}:")
     for i in range(0, len(data), 16):
         out.append("  .byte " + ",".join(f"${b:02X}" for b in data[i:i+16]))
 
 # ---------- fonte 8x8 com acentos ----------
+# Split a pixel-art string into rows.
 def g(rows): return rows.split()
 UP = {
 'A':'.###. #...# #...# ##### #...# #...# #...#','B':'####. #...# #...# ####. #...# #...# ####.',
@@ -78,6 +80,7 @@ for k, v in {'p':'####. #...# #...# ####. #.... #....', 'q':'.#### #...# #...# .
     glyphs[k] = ['.....', '.....'] + g(v)
 glyphs['Í'] = g('...#. ..#.. ..... .###. ..#.. ..#.. .###.')
 
+# Encode an 8x8 tile in 2-bit planar format.
 def tile2(rows):  # rows: 8 listas de 8 índices 0..3 -> 16 bytes
     b = []
     for r in rows:
@@ -94,6 +97,7 @@ for ch, rows in glyphs.items():
         for x, c in enumerate(r):
             if c == '#': px[y][x+1] = 1
     font += tile2(px)
+# Add a procedurally drawn symbol to the font.
 def special(name, fn):
     global font
     CODE[name] = len(font)//16
@@ -106,22 +110,30 @@ special('BOX_B', lambda x,y: edge(7-y)); special('BOX_BR', lambda x,y: edge(min(
 assert len(font)//16 < 200
 emit("font", font)
 
+# Encode text with the game's character codes.
 def enc(s):
     return [0xFE if c == '\n' else CODE[c] for c in s] + [0]
 
 # ---------- cenários (metatiles 16x16, 3 cores) ----------
+# Deterministic noise for textures.
 def noise(x,y,s): return (x*7 + y*13 + x*y*3 + s) % 17
+# Ground texture.
 def m_ground(x,y): return 2 if noise(x,y,0)==0 else 1
+# Path texture.
 def m_path(x,y): return 3 if noise(x,y,5)==0 else 1
+# Tree block.
 def m_tree(x,y):
     if (x-7.5)**2 + (y-6)**2 < 40: return 3 if noise(x,y,2)<4 else 2
     if 6<=x<=9 and y>=11: return 3
     return 1
+# Brick wall block.
 def m_wall(x,y): return 3 if y%5==0 or (x+(y//5)*8)%16==0 else 2
+# House block.
 def m_house(x,y):
     if y < 8: return 3 if abs(x-7.5) <= y+1 else 1
     if 6<=x<=9 and y>=11: return 3
     return 2 if 1<=x<=14 else 1
+# Water block.
 def m_water(x,y): return 3 if (y%6==2 and (x+y)%8<4) else 2
 META = [m_ground, m_tree, m_wall, m_house, m_water, m_path]
 SOLID = [0,1,1,1,1,0]
@@ -132,6 +144,7 @@ for fn in META:
             bg += tile2([[fn(qx+x,qy+y) for x in range(8)] for y in range(8)])
 emit("bgtiles", bg)
 
+# Hex colour to SNES 15-bit bytes.
 def rgb(h):
     r,gg,b = (int(h[i:i+2],16)>>3 for i in (0,2,4))
     v = r | gg<<5 | b<<10
@@ -174,6 +187,7 @@ for i,(m,p) in enumerate(zip(MAPS,PALS)):
 COL = {'.':0,'k':1,'w':2,'s':3,'r':4,'b':5,'h':6,'g':7,'y':8,'p':9,'c':10,'n':11,'G':12}
 objpal = ["000000","101018","f8f8f8","f0b888","d83838","3860d0","804820","48a048","f8d030","9048c0","50d8e8","888898","505060"]
 emit("objpal", sum((rgb(c) for c in objpal+["000000"]*3), []))
+# Build a 16x16 sprite, mirroring half-width rows.
 def S(*rows):
     rows = list(rows)
     # meia largura: espelha as 8 colunas da esquerda
@@ -230,9 +244,11 @@ for n,v in IDX.items(): out.append(f"SPR_{n.upper()} = {v}")
 
 # ---------- textos e roteiro ----------
 strings = {}
+# Assembly label of a string, adding it if new.
 def label(text):
     if text not in strings: strings[text] = f"str{len(strings)}"
     return strings[text]
+# Split dialogue into pages.
 def say(speaker, text):
     first = f"{speaker}:\n" if speaker else ""
     pages, lines = [], textwrap.wrap(text, 28)

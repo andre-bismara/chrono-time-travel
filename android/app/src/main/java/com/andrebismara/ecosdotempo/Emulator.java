@@ -2,12 +2,15 @@ package com.andrebismara.ecosdotempo;
 
 import android.graphics.Bitmap;
 
+/** Java side of the native bridge to the emulator core. */
 final class Emulator {
     static {
         System.loadLibrary("retro");
         System.loadLibrary("ecos");
     }
+    /** Load the ROM; returns the audio sample rate or 0. */
     static native int load(byte[] rom);
+    /** Run one frame; returns the number of audio samples. */
     static native int run(int buttons, Bitmap frame, short[] audio);
 
     // bits do controle, na numeração do libretro
